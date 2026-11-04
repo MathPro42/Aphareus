@@ -4,7 +4,7 @@ use crate::Score;
 use crate::hce;
 
 /// The evaluation entry point for the search. Each search thread owns one.
-/// Empty for now: it will hold the NNUE accumulators (phase 8).
+/// Will be used for the NNUE accumulator
 #[non_exhaustive]
 #[derive(Default, Debug)]
 pub struct Evaluator {}
