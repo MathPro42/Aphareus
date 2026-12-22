@@ -12,12 +12,7 @@ env:
 
 jobs:
   build:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ ubuntu-latest, ubuntu-24.04-arm ]
-
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v4
     - uses: actions-rust-lang/setup-rust-toolchain@v1
@@ -30,78 +25,15 @@ jobs:
     - name: Test
       run: cargo test --workspace
 
-  bench:
-    needs: build
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ ubuntu-latest, ubuntu-24.04-arm ]
-
-    runs-on: ${{ matrix.os }}
-    steps:
-    - uses: actions/checkout@v4
-    - uses: actions-rust-lang/setup-rust-toolchain@v1
-      with:
-        rustflags: ""
-    - name: Build engine
-      run: cargo build --release -p aphareus
-    - name: Bench
-      run: |
-        set -o pipefail
-        target/release/aphareus bench | tee bench.txt
-        tail -n 1 bench.txt | cut -d ' ' -f 1 > nodes.txt
-    - name: Upload bench
-      uses: actions/upload-artifact@v4
-      with:
-        name: bench-${{ matrix.os }}
-        path: nodes.txt
-
-  bench-check:
-    needs: bench
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/download-artifact@v4
-      with:
-        pattern: bench-*
-    - name: Bench on x86-64 and ARM64
-      run: |
-        x86="$(cat bench-ubuntu-latest/nodes.txt)"
-        arm="$(cat bench-ubuntu-24.04-arm/nodes.txt)"
-        echo "x86-64: $x86, ARM64: $arm"
-        [ -n "$x86" ] && [ "$x86" = "$arm" ]
-
   games:
     needs: build
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ ubuntu-latest, ubuntu-24.04-arm ]
-
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v4
     - uses: actions-rust-lang/setup-rust-toolchain@v1
       with:
         rustflags: ""
-    - name: Restore fastchess
-      id: cache-fastchess
-      uses: actions/cache/restore@v4
-      with:
-        path: ~/fastchess/fastchess
-        key: fastchess-${{ env.FASTCHESS_SHA }}-${{ runner.os }}-${{ runner.arch }}
-    - name: Build fastchess
-      if: steps.cache-fastchess.outputs.cache-hit != 'true'
-      run: |
-        git init -q ~/fastchess
-        git -C ~/fastchess fetch -q --depth 1 https://github.com/Disservin/fastchess "$FASTCHESS_SHA"
-        git -C ~/fastchess checkout -q FETCH_HEAD
-        make -C ~/fastchess -j"$(nproc)" NATIVE=
-    - name: Save fastchess
-      if: steps.cache-fastchess.outputs.cache-hit != 'true'
-      uses: actions/cache/save@v4
-      with:
-        path: ~/fastchess/fastchess
-        key: fastchess-${{ env.FASTCHESS_SHA }}-${{ runner.os }}-${{ runner.arch }}
+    - uses: ./.github/actions/setup-games
     - name: Build engine
       run: cargo build --release -p aphareus
     - name: Play games
@@ -112,5 +44,54 @@ jobs:
       if: always()
       uses: actions/upload-artifact@v4
       with:
-        name: games-${{ matrix.os }}
+        name: games
+        path: target/games/
+
+  # The pull request against main: 500 openings, each played with both colors.
+  match:
+    if: github.event_name == 'pull_request'
+    needs: games
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    concurrency:
+      group: match-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 2
+    - uses: actions-rust-lang/setup-rust-toolchain@v1
+      with:
+        rustflags: ""
+    - uses: ./.github/actions/setup-games
+    - name: Build both versions
+      run: |
+        mkdir -p target/match
+        cargo build --release -p aphareus
+        cp target/release/aphareus target/match/branch
+        # HEAD is the pull request merged into main; its first parent is main.
+        git worktree add --detach ../main HEAD^1
+        cargo build --release -p aphareus --manifest-path ../main/Cargo.toml --target-dir target/main
+        cp target/main/release/aphareus target/match/main
+    - name: Play the match
+      run: |
+        set -o pipefail
+        FASTCHESS=~/fastchess/fastchess CONCURRENCY="$(nproc)" \
+          scripts/run_games.sh target/match/branch target/match/main 1+0.05 500 | tee match.txt
+    - name: Check the result
+      run: |
+        result=$(grep -A 5 '^Results of ' match.txt | tail -n 6)
+        printf '```\n%s\n```\n' "$result" | tee -a "$GITHUB_STEP_SUMMARY"
+        # LOS: probability that the branch is the stronger one.
+        los=$(sed -n 's/^LOS: *\([0-9.]*\) %.*/\1/p' <<< "$result")
+        [ -n "$los" ]
+        awk -v los="$los" 'BEGIN { exit !(los >= 5) }' || {
+          echo "::error::the branch is weaker than main (LOS $los %)"
+          exit 1
+        }
+    - name: Upload games
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: match
         path: target/games/

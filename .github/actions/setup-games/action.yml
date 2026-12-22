@@ -1,0 +1,31 @@
+name: Setup games
+description: Installs fastchess in ~/fastchess and restores the opening book
+
+runs:
+  using: composite
+  steps:
+    - name: Restore fastchess
+      id: cache-fastchess
+      uses: actions/cache/restore@v4
+      with:
+        path: ~/fastchess/fastchess
+        key: fastchess-${{ env.FASTCHESS_SHA }}-${{ runner.os }}-${{ runner.arch }}
+    - name: Build fastchess
+      if: steps.cache-fastchess.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        git init -q ~/fastchess
+        git -C ~/fastchess fetch -q --depth 1 https://github.com/Disservin/fastchess "$FASTCHESS_SHA"
+        git -C ~/fastchess checkout -q FETCH_HEAD
+        make -C ~/fastchess -j"$(nproc)" NATIVE=
+    - name: Save fastchess
+      if: steps.cache-fastchess.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: ~/fastchess/fastchess
+        key: fastchess-${{ env.FASTCHESS_SHA }}-${{ runner.os }}-${{ runner.arch }}
+    - name: Cache the opening book
+      uses: actions/cache@v4
+      with:
+        path: scripts/openings
+        key: book-${{ hashFiles('scripts/get_book.sh') }}

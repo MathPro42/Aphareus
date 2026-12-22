@@ -21,3 +21,6 @@ target
 #.idea/
 
 *.epd
+
+# Opening book, downloaded by scripts/get_book.sh
+/scripts/openings/

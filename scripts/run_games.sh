@@ -87,6 +87,7 @@ for arg in "$@"; do
 done
 
 root=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+"$root/scripts/get_book.sh"
 out=$root/target/games
 mkdir -p "$out"
 stamp=$(date +%Y%m%d-%H%M%S)-$$
@@ -99,7 +100,7 @@ status=0
     -engine cmd="$engine1" name="$name1" \
     -engine cmd="$engine2" name="$name2" \
     -each tc="$tc" proto=uci option.Threads=1 option.Hash=16 \
-    -openings file="$root/scripts/openings/book.epd" format=epd order=random \
+    -openings file="$root/scripts/openings/UHO_Lichess_4852_v1.epd" format=epd order=random \
     -rounds "$rounds" -repeat \
     -concurrency "$concurrency" \
     -pgnout file="$pgn" \
