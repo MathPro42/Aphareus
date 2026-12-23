@@ -15,6 +15,9 @@
 #   FORFEITS     true: a loss on time is a normal loss, not an abnormal end
 #   LOG_ENGINE   true: also log every engine exchange (large: ~3400 lines per game)
 #
+# An engine loses on time only past 100 ms: a busy machine can freeze it for longer
+# than the few ms it keeps on its clock.
+#
 # Writes to target/games/<timestamp>: the games (.pgn), the fastchess warnings (.log)
 # and the fastchess state to resume an interrupted match (.json).
 # Exits with 1 if fastchess fails, a game ends abnormally (time loss, illegal move,
@@ -103,7 +106,7 @@ status=0
 "$fastchess" \
     -engine cmd="$engine1" name="$name1" \
     -engine cmd="$engine2" name="$name2" ${options2[@]+"${options2[@]}"} \
-    -each tc="$tc" proto=uci option.Threads=1 option.Hash=16 \
+    -each tc="$tc" timemargin=100 proto=uci option.Threads=1 option.Hash=16 \
     -openings file="$root/scripts/openings/UHO_Lichess_4852_v1.epd" format=epd order=random \
     -rounds "$rounds" -repeat \
     -concurrency "$concurrency" \

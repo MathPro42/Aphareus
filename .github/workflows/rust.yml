@@ -51,7 +51,7 @@ jobs:
       run: cargo build --release -p aphareus
     - name: Play games
       run: |
-        FASTCHESS=~/fastchess/fastchess CONCURRENCY="$(nproc)" LOG_ENGINE=true \
+        FASTCHESS=~/fastchess/fastchess CONCURRENCY=2 LOG_ENGINE=true \
           scripts/run_games.sh target/release/aphareus target/release/aphareus 1+0.05 100 -- -strict
     - name: Upload games
       if: always()
@@ -89,7 +89,7 @@ jobs:
       id: sprt
       run: |
         set +e
-        FASTCHESS=~/fastchess/fastchess CONCURRENCY="$(nproc)" \
+        FASTCHESS=~/fastchess/fastchess CONCURRENCY=2 \
           scripts/sprt.sh target/match/branch target/match/main 0 10 2>&1 | tee sprt.txt
         exit_code=${PIPESTATUS[0]}
         echo "sprt_exit_code=$exit_code" >> $GITHUB_OUTPUT
