@@ -11,6 +11,8 @@
 # Environment:
 #   CONCURRENCY  games played at once (default: physical cores - 1, at least 1)
 #   FASTCHESS    the fastchess binary (default: fastchess)
+#   OPTIONS2     fastchess options of engine2 only (e.g. "option.UCI_Elo=2000")
+#   FORFEITS     true: a loss on time is a normal loss, not an abnormal end
 #   LOG_ENGINE   true: also log every engine exchange (large: ~3400 lines per game)
 #
 # Writes to target/games/<timestamp>: the games (.pgn), the fastchess warnings (.log)
@@ -76,6 +78,8 @@ name1=$(basename "$engine1")
 name2=$(basename "$engine2")
 [[ $name1 != "$name2" ]] || name2=$name2-2
 
+read -ra options2 <<<"${OPTIONS2:-}"
+
 log_options=(level=warn)
 if [[ ${LOG_ENGINE:-false} == true ]]; then
     log_options+=(engine=true)
@@ -98,7 +102,7 @@ echo "$name1 vs $name2, tc $tc, $rounds rounds, concurrency $concurrency"
 status=0
 "$fastchess" \
     -engine cmd="$engine1" name="$name1" \
-    -engine cmd="$engine2" name="$name2" \
+    -engine cmd="$engine2" name="$name2" ${options2[@]+"${options2[@]}"} \
     -each tc="$tc" proto=uci option.Threads=1 option.Hash=16 \
     -openings file="$root/scripts/openings/UHO_Lichess_4852_v1.epd" format=epd order=random \
     -rounds "$rounds" -repeat \
@@ -120,7 +124,11 @@ fi
 
 echo "Terminations:"
 grep '^\[Termination ' "$pgn" | sort | uniq -c || true
-abnormal=$(grep '^\[Termination ' "$pgn" | grep -vc -e '"normal"' -e '"adjudication"' || true)
+normal=(-e '"normal"' -e '"adjudication"')
+if [[ ${FORFEITS:-false} == true ]]; then
+    normal+=(-e '"time forfeit"')
+fi
+abnormal=$(grep '^\[Termination ' "$pgn" | grep -vc "${normal[@]}" || true)
 if ((abnormal > 0)); then
     echo "$abnormal games ended abnormally" >&2
     exit 1
