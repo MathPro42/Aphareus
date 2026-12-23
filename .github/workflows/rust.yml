@@ -47,7 +47,7 @@ jobs:
         name: games
         path: target/games/
 
-  # The pull request against main: 500 openings, each played with both colors.
+  # The pull request against main: SPRT test to detect if the branch is stronger.
   match:
     if: github.event_name == 'pull_request'
     needs: games
@@ -69,26 +69,35 @@ jobs:
         mkdir -p target/match
         cargo build --release -p aphareus
         cp target/release/aphareus target/match/branch
-        # HEAD is the pull request merged into main; its first parent is main.
         git worktree add --detach ../main HEAD^1
         cargo build --release -p aphareus --manifest-path ../main/Cargo.toml --target-dir target/main
         cp target/main/release/aphareus target/match/main
-    - name: Play the match
+    - name: Run SPRT test
+      id: sprt
       run: |
-        set -o pipefail
+        set +e
         FASTCHESS=~/fastchess/fastchess CONCURRENCY="$(nproc)" \
-          scripts/run_games.sh target/match/branch target/match/main 1+0.05 500 | tee match.txt
-    - name: Check the result
+          scripts/sprt.sh target/match/branch target/match/main 0 10 2>&1 | tee sprt.txt
+        exit_code=${PIPESTATUS[0]}
+        echo "sprt_exit_code=$exit_code" >> $GITHUB_OUTPUT
+    - name: Check SPRT result
       run: |
-        result=$(grep -A 5 '^Results of ' match.txt | tail -n 6)
-        printf '```\n%s\n```\n' "$result" | tee -a "$GITHUB_STEP_SUMMARY"
-        # LOS: probability that the branch is the stronger one.
-        los=$(sed -n 's/^LOS: *\([0-9.]*\) %.*/\1/p' <<< "$result")
-        [ -n "$los" ]
-        awk -v los="$los" 'BEGIN { exit !(los >= 5) }' || {
-          echo "::error::the branch is weaker than main (LOS $los %)"
+        sprt_code="${{ steps.sprt.outputs.sprt_exit_code }}"
+        
+        cat sprt.txt
+        
+        if [ "$sprt_code" -eq 0 ]; then
+          echo "branch is stronger"
+          echo "SPRT result: branch is stronger" >> $GITHUB_STEP_SUMMARY
+        elif [ "$sprt_code" -eq 1 ]; then
+          echo "the branch is NOT stronger"
+          echo "::error::the branch is weaker than or equal to main"
           exit 1
-        }
+        else
+          echo "No decision after max rounds or error"
+          echo "::error::SPRT did not reach a decision (code $sprt_code)"
+          exit 1
+        fi
     - name: Upload games
       if: always()
       uses: actions/upload-artifact@v4
