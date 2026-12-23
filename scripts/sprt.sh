@@ -11,11 +11,12 @@
 #   ROUNDS       maximum rounds of 2 games (default: 50000)
 #   CONCURRENCY  games played at once (default: physical cores - 1, at least 1)
 #   FASTCHESS    the fastchess binary (default: fastchess)
+#   OPTIONS2     fastchess options of the reference only (see run_games.sh)
 #   LOG_ENGINE   true: also log every engine exchange (see run_games.sh)
 #
 # Exits with 0 if H1 is accepted (the candidate is better), 1 if H0 is accepted,
-# 2 without a decision or on an error. A game that ends abnormally (time loss,
-# illegal move, crash...) voids the result: exit 2.
+# 2 without a decision, 3 on an error. A game that ends abnormally (time loss,
+# illegal move, crash...) voids the result: exit 3.
 #
 # Example: scripts/sprt.sh target/release/aphareus ../aphareus-main 0 5
 
@@ -23,7 +24,7 @@ set -uo pipefail
 
 if [[ $# -ne 4 ]]; then
     echo "usage: $0 <candidate> <reference> <elo0> <elo1>" >&2
-    exit 2
+    exit 3
 fi
 
 here=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
@@ -36,7 +37,7 @@ status=$?
 
 if ((status != 0)); then
     echo "SPRT: void, run_games.sh failed (status $status)" >&2
-    exit 2
+    exit 3
 fi
 if grep -q 'H1 was accepted' "$output"; then
     echo "SPRT: H1 accepted, the candidate is better"

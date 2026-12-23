@@ -1,0 +1,104 @@
+name: Rating
+
+on:
+  push:
+    tags: [ "**" ]
+
+env:
+  CARGO_TERM_COLOR: always
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      on_main: ${{ steps.check.outputs.on_main }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    - name: Check that the tag is on main
+      id: check
+      run: |
+        on_main=false
+        if git merge-base --is-ancestor HEAD origin/main; then
+          on_main=true
+        fi
+        echo "on_main=$on_main" | tee -a "$GITHUB_OUTPUT"
+
+  games:
+    needs: check
+    if: needs.check.outputs.on_main == 'true'
+    concurrency:
+      group: rating
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions-rust-lang/setup-rust-toolchain@v1
+      with:
+        rustflags: ""
+    - uses: ./.github/actions/setup-games
+    - name: Install Stockfish
+      env:
+        URL: https://github.com/official-stockfish/Stockfish/releases/download/sf_18/stockfish-ubuntu-x86-64-avx2.tar
+        SHA256: 536c0c2c0cf06450df0bfb5e876ef0d3119950703a8f143627f990c7b5417964
+      run: |
+        curl -fsSL --retry 3 -o ~/stockfish.tar "$URL"
+        echo "$SHA256  $HOME/stockfish.tar" | sha256sum -c
+        tar -xf ~/stockfish.tar -C ~
+    - name: Build engine
+      run: cargo build --release -p aphareus
+    - name: Play games
+      run: |
+        # Start from the last rating.
+        start=2200
+        if git fetch -q origin stats; then
+          start=$(git show FETCH_HEAD:ratings.csv | tail -n 1 | cut -d , -f 2)
+        fi
+        FASTCHESS=~/fastchess/fastchess CONCURRENCY=3 \
+          scripts/rate.sh target/release/aphareus ~/stockfish/stockfish-ubuntu-x86-64-avx2 \
+          target/rating/results.txt "$start"
+    - name: Upload results
+      uses: actions/upload-artifact@v4
+      with:
+        name: results
+        path: target/rating/
+    - name: Upload games
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: games
+        path: target/games/
+
+  publish:
+    needs: games
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/download-artifact@v4
+      with:
+        name: results
+        path: target/rating/
+    - name: Update the stats branch
+      shell: bash  # with pipefail
+      run: |
+        if git fetch -q origin stats; then
+          git worktree add -B stats ../stats FETCH_HEAD
+        else
+          git worktree add --orphan -b stats ../stats
+        fi
+        git fetch -q --depth 1 --tags --force origin
+        commit=$(git rev-parse --short=7 HEAD)
+        scripts/rating.py target/rating/results.txt ../stats "$commit" |
+          tee -a "$GITHUB_STEP_SUMMARY"
+        cd ../stats
+        git config user.name "Mathias Gallard"
+        git config user.email "118386115+MathPro42@users.noreply.github.com"
+        git add ratings.csv rating.svg
+        git commit -m "Rating of $commit"
+        git push origin stats

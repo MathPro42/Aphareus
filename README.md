@@ -1,7 +1,13 @@
 # Aphareus
 
 Aphareus is a UCI chess engine written in Rust, with no external crates. It plays standard chess and Chess960.
-The long-term goal is to pass 3000 Elo with a modern search and an NNUE evaluation. I do not have rated it yet as the project is still early in developmnet.
+The long-term goal is to pass 3000 Elo with a modern search and an NNUE evaluation.
+
+## Elo
+
+![Estimated Elo of Aphareus by version](https://raw.githubusercontent.com/MathPro42/Aphareus/stats/rating.svg)
+
+The elo is estimated on each tag on `main` against Stockfish 18. The bars are the 95% margins. The numbers are in [ratings.csv](https://github.com/MathPro42/Aphareus/blob/stats/ratings.csv).
 
 ## Build
  

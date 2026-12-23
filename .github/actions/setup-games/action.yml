@@ -1,6 +1,11 @@
 name: Setup games
 description: Installs fastchess in ~/fastchess and restores the opening book
 
+inputs:
+  fastchess-sha:
+    description: The fastchess commit to build
+    default: f618e34540f94f4719ad3817950618dabe441318  # v1.8.2-alpha
+
 runs:
   using: composite
   steps:
@@ -9,10 +14,12 @@ runs:
       uses: actions/cache/restore@v4
       with:
         path: ~/fastchess/fastchess
-        key: fastchess-${{ env.FASTCHESS_SHA }}-${{ runner.os }}-${{ runner.arch }}
+        key: fastchess-${{ inputs.fastchess-sha }}-${{ runner.os }}-${{ runner.arch }}
     - name: Build fastchess
       if: steps.cache-fastchess.outputs.cache-hit != 'true'
       shell: bash
+      env:
+        FASTCHESS_SHA: ${{ inputs.fastchess-sha }}
       run: |
         git init -q ~/fastchess
         git -C ~/fastchess fetch -q --depth 1 https://github.com/Disservin/fastchess "$FASTCHESS_SHA"
@@ -23,7 +30,7 @@ runs:
       uses: actions/cache/save@v4
       with:
         path: ~/fastchess/fastchess
-        key: fastchess-${{ env.FASTCHESS_SHA }}-${{ runner.os }}-${{ runner.arch }}
+        key: fastchess-${{ inputs.fastchess-sha }}-${{ runner.os }}-${{ runner.arch }}
     - name: Cache the opening book
       uses: actions/cache@v4
       with:
