@@ -1,5 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400" font-family="sans-serif" font-size="12" fill="#666666">
 <rect width="800" height="400" fill="#ffffff"/>
 <text x="24" y="32" font-size="16" fill="#191919">Estimated Elo</text>
-<text x="400" y="200" text-anchor="middle">No rated version yet</text>
+<text x="760" y="32" font-size="14" fill="#191919" text-anchor="end">Latest: 1910 ± 23</text>
+<path d="M64 350.0H760" stroke="#e7e7e7"/>
+<text x="56" y="354.0" text-anchor="end">1875</text>
+<path d="M64 254.7H760" stroke="#e7e7e7"/>
+<text x="56" y="258.7" text-anchor="end">1900</text>
+<path d="M64 159.3H760" stroke="#e7e7e7"/>
+<text x="56" y="163.3" text-anchor="end">1925</text>
+<path d="M64 64.0H760" stroke="#e7e7e7"/>
+<text x="56" y="68.0" text-anchor="end">1950</text>
+<path d="M412.0 128.8V304.2" stroke="#666666"/>
+<polyline points="412.0,216.5" fill="none" stroke="#257de0" stroke-width="2"/>
+<circle cx="412.0" cy="216.5" r="4" fill="#257de0"/>
+<text x="412.0" y="374" text-anchor="middle">v0.1-base</text>
 </svg>
