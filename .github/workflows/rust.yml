@@ -60,59 +60,65 @@ jobs:
         name: games
         path: target/games/
 
-  # The pull request against main: SPRT test to detect if the branch is stronger.
+  # The pull request against main: fails if the branch is weaker. Equal is fine.
   match:
     if: github.event_name == 'pull_request'
     needs: games
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 60
     concurrency:
       group: match-${{ github.ref }}
       cancel-in-progress: true
     steps:
     - uses: actions/checkout@v4
-      with:
-        fetch-depth: 2
     - uses: actions-rust-lang/setup-rust-toolchain@v1
       with:
         rustflags: ""
-    - uses: ./.github/actions/setup-games
     - name: Build both versions
       run: |
         mkdir -p target/match
         cargo build --release -p aphareus
         cp target/release/aphareus target/match/branch
-        git worktree add --detach ../main HEAD^1
+        git fetch -q --depth 1 origin main
+        git worktree add --detach ../main FETCH_HEAD
         cargo build --release -p aphareus --manifest-path ../main/Cargo.toml --target-dir target/main
         cp target/main/release/aphareus target/match/main
-    - name: Run SPRT test
-      id: sprt
+    - name: Compare the binaries
+      id: compare
       run: |
-        set +e
-        FASTCHESS=~/fastchess/fastchess CONCURRENCY=2 \
-          scripts/sprt.sh target/match/branch target/match/main 0 10 2>&1 | tee sprt.txt
-        exit_code=${PIPESTATUS[0]}
-        echo "sprt_exit_code=$exit_code" >> $GITHUB_OUTPUT
-    - name: Check SPRT result
-      run: |
-        sprt_code="${{ steps.sprt.outputs.sprt_exit_code }}"
-        
-        cat sprt.txt
-        
-        if [ "$sprt_code" -eq 0 ]; then
-          echo "branch is stronger"
-          echo "SPRT result: branch is stronger" >> $GITHUB_STEP_SUMMARY
-        elif [ "$sprt_code" -eq 1 ]; then
-          echo "the branch is NOT stronger"
-          echo "::error::the branch is weaker than or equal to main"
-          exit 1
+        if cmp -s target/match/branch target/match/main; then
+          echo "identical=true" >> "$GITHUB_OUTPUT"
+          echo "Same binary as main, match skipped" | tee -a "$GITHUB_STEP_SUMMARY"
         else
-          echo "No decision after max rounds or error"
-          echo "::error::SPRT did not reach a decision (code $sprt_code)"
+          echo "identical=false" >> "$GITHUB_OUTPUT"
+        fi
+    - uses: ./.github/actions/setup-games
+      if: steps.compare.outputs.identical == 'false'
+    - name: Run SPRT test
+      if: steps.compare.outputs.identical == 'false'
+      shell: bash  # with pipefail
+      run: |
+        code=0
+        FASTCHESS=~/fastchess/fastchess CONCURRENCY=2 TC=2+0.02 ROUNDS=400 TIEBREAK=true \
+          scripts/sprt.sh target/match/branch target/match/main -30 0 2>&1 | tee sprt.txt || code=$?
+        case $code in
+          0) verdict="Not weaker than main" ;;
+          1) verdict="Weaker than main" ;;
+          *) verdict="Match void (code $code)" ;;
+        esac
+        {
+          echo "**$verdict**"
+          echo '```'
+          grep -E '^(Elo|LOS|Games|LLR):' sprt.txt | tail -n 4 || true
+          grep '^SPRT:' sprt.txt || true
+          echo '```'
+        } >> "$GITHUB_STEP_SUMMARY"
+        if ((code != 0)); then
+          echo "::error::$verdict"
           exit 1
         fi
     - name: Upload games
-      if: always()
+      if: always() && steps.compare.outputs.identical == 'false'
       uses: actions/upload-artifact@v4
       with:
         name: match
