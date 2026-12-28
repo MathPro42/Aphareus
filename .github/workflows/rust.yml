@@ -18,7 +18,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - uses: actions-rust-lang/setup-rust-toolchain@v1
       with:
         rustflags: ""
@@ -36,7 +36,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - uses: actions-rust-lang/setup-rust-toolchain@v1
       with:
         rustflags: ""
@@ -47,7 +47,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - uses: actions-rust-lang/setup-rust-toolchain@v1
       with:
         rustflags: ""
@@ -60,7 +60,7 @@ jobs:
           scripts/run_games.sh target/release/aphareus target/release/aphareus 1+0.05 100 -- -strict
     - name: Upload games
       if: always()
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: games
         path: target/games/
@@ -72,7 +72,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - uses: actions-rust-lang/setup-rust-toolchain@v1
       with:
         rustflags: ""
@@ -121,7 +121,7 @@ jobs:
         fi
     - name: Upload games
       if: always() && steps.compare.outputs.identical == 'false'
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: match
         path: target/games/
