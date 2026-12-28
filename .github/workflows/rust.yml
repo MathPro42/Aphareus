@@ -65,14 +65,18 @@ jobs:
         name: games
         path: target/games/
 
-  # The pull request against main: fails if the branch is weaker. Equal is fine.
+  # The pull request against its target branch: fails if the branch is weaker. Equal is fine.
   match:
     if: github.event_name == 'pull_request'
     needs: games
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    env:
+      BASE_REF: ${{ github.base_ref }}
     steps:
     - uses: actions/checkout@v7
+      with:
+        fetch-depth: 2
     - uses: actions-rust-lang/setup-rust-toolchain@v1
       with:
         rustflags: ""
@@ -81,16 +85,15 @@ jobs:
         mkdir -p target/match
         cargo build --release -p aphareus
         cp target/release/aphareus target/match/branch
-        git fetch -q --depth 1 origin main
-        git worktree add --detach ../main FETCH_HEAD
-        cargo build --release -p aphareus --manifest-path ../main/Cargo.toml --target-dir target/main
-        cp target/main/release/aphareus target/match/main
+        git worktree add --detach ../base HEAD^1
+        cargo build --release -p aphareus --manifest-path ../base/Cargo.toml --target-dir target/base
+        cp target/base/release/aphareus target/match/base
     - name: Compare the binaries
       id: compare
       run: |
-        if cmp -s target/match/branch target/match/main; then
+        if cmp -s target/match/branch target/match/base; then
           echo "identical=true" >> "$GITHUB_OUTPUT"
-          echo "Same binary as main, match skipped" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Same binary as $BASE_REF, match skipped" | tee -a "$GITHUB_STEP_SUMMARY"
         else
           echo "identical=false" >> "$GITHUB_OUTPUT"
         fi
@@ -102,10 +105,10 @@ jobs:
       run: |
         code=0
         FASTCHESS=~/fastchess/fastchess CONCURRENCY=2 TC=2+0.02 ROUNDS=400 TIEBREAK=true \
-          scripts/sprt.sh target/match/branch target/match/main -30 0 2>&1 | tee sprt.txt || code=$?
+          scripts/sprt.sh target/match/branch target/match/base -30 0 2>&1 | tee sprt.txt || code=$?
         case $code in
-          0) verdict="Not weaker than main" ;;
-          1) verdict="Weaker than main" ;;
+          0) verdict="Not weaker than $BASE_REF" ;;
+          1) verdict="Weaker than $BASE_REF" ;;
           *) verdict="Match void (code $code)" ;;
         esac
         {
