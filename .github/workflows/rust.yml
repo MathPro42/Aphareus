@@ -89,7 +89,7 @@ jobs:
   # The pull request against its target branch: fails if the branch is weaker. Equal is fine.
   match:
     if: github.event_name == 'pull_request'
-    needs: games
+    needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
