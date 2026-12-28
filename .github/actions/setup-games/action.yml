@@ -11,7 +11,7 @@ runs:
   steps:
     - name: Restore fastchess
       id: cache-fastchess
-      uses: actions/cache/restore@v4
+      uses: actions/cache/restore@v6
       with:
         path: ~/fastchess/fastchess
         key: fastchess-${{ inputs.fastchess-sha }}-${{ runner.os }}-${{ runner.arch }}
@@ -27,12 +27,12 @@ runs:
         make -C ~/fastchess -j"$(nproc)" NATIVE=
     - name: Save fastchess
       if: steps.cache-fastchess.outputs.cache-hit != 'true'
-      uses: actions/cache/save@v4
+      uses: actions/cache/save@v6
       with:
         path: ~/fastchess/fastchess
         key: fastchess-${{ inputs.fastchess-sha }}-${{ runner.os }}-${{ runner.arch }}
     - name: Cache the opening book
-      uses: actions/cache@v4
+      uses: actions/cache@v6
       with:
         path: scripts/openings
         key: book-${{ hashFiles('scripts/get_book.sh') }}
